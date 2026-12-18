@@ -27,7 +27,20 @@ jobs:
         run: |
           set -o pipefail
           DIR=$(dirname "$(find source -name 'settings.gradle*' | head -1)")
-          gradle --no-daemon --console=plain -p "$DIR" assembleDebug 2>&1 | tee build.log
+          cat > "$GITHUB_WORKSPACE/init.gradle" <<'EOF'
+          allprojects {
+              afterEvaluate { p ->
+                  if (p.plugins.hasPlugin('com.android.application') || p.plugins.hasPlugin('com.android.library')) {
+                      p.android.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                      p.android.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                  }
+                  p.tasks.matching { it.class.name.contains('KotlinCompile') }.configureEach {
+                      kotlinOptions.jvmTarget = '17'
+                  }
+              }
+          }
+          EOF
+          gradle --no-daemon --console=plain -I "$GITHUB_WORKSPACE/init.gradle" -p "$DIR" assembleDebug 2>&1 | tee build.log
 
       - name: Show errors
         if: failure()
