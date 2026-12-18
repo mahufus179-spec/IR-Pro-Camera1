@@ -1,4 +1,3 @@
-
 name: Build IR Pro APK
 
 on:
@@ -9,7 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
@@ -23,15 +21,21 @@ jobs:
           gradle-version: "8.9"
 
       - name: Extract ZIP
-        run: |
-          mkdir source
-          unzip IR_Pro_GitHub_Ready.zip -d source
+        run: unzip -q IR_Pro_GitHub_Ready.zip -d source
 
       - name: Build APK
-        run: gradle --no-daemon -p source assembleDebug
+        run: |
+          set -o pipefail
+          DIR=$(dirname "$(find source -name 'settings.gradle*' | head -1)")
+          gradle --no-daemon --console=plain -p "$DIR" assembleDebug 2>&1 | tee build.log
+
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -nE "^e: |error:|What went wrong|Execution failed|Caused by" -A4 build.log | head -60
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: IR-Pro-APK
-          path: source/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/build/outputs/apk/debug/*.apk
